@@ -1,0 +1,35 @@
+{
+  "family": "ecs-task-2",
+  "networkMode": "bridge",
+  "requiresCompatibilities": ["EC2"],
+  "cpu": "512",
+  "memory": "717",
+  "executionRoleArn": "arn:aws:iam::148716255968:role/ecsTaskExecutionRole",
+  "containerDefinitions": [
+    {
+      "name": "app",
+      "image": "<IMAGE1_NAME>",
+      "essential": true,
+      "portMappings": [
+        { "containerPort": 3000, "hostPort": 0, "protocol": "tcp" }
+      ],
+      "environment": [
+        { "name": "PORT", "value": "3000" },
+        { "name": "DB_HOST", "value": "database-1.c96kmyg8kiq3.ap-southeast-2.rds.amazonaws.com" },
+        { "name": "DB_PORT", "value": "5432" },
+        { "name": "DB_NAME", "value": "shop" },
+        { "name": "DB_USER", "value": "appuser" },
+        { "name": "DB_PASSWORD", "value": "ChangeMe123" },
+        { "name": "JWT_SECRET", "value": "change_this_secret" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/ecs-task-2",
+          "awslogs-region": "ap-southeast-2",
+          "awslogs-stream-prefix": "ecs"
+        }
+      }
+    }
+  ]
+}
