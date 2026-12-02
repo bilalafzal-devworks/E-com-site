@@ -17,8 +17,11 @@ const JWT_SECRET = process.env.JWT_SECRET || 'devops_jwt_secret_key_change_me';
 const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
 const multerS3 = require('multer-s3');
 
-const s3 = new S3Client({ region: 'ap-south-1' });
-const BUCKET = 'ecom-uploads-mumbai-611182198012';
+// const s3 = new S3Client({ region: 'ap-south-1' });
+// const BUCKET = 'ecom-uploads-mumbai-611182198012';
+
+const s3 = new S3Client({ region: 'ap-southeast-2' });
+const BUCKET = 'ecom-uploads-mumbai-148716255968'; // Must match the exact primary bucket you created in ap-southeast-2
 
 const upload = multer({
   storage: multerS3({
