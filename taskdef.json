@@ -27,7 +27,8 @@
         "options": {
           "awslogs-group": "/ecs/ecs-task-2",
           "awslogs-region": "ap-southeast-2",
-          "awslogs-stream-prefix": "ecs"
+          "awslogs-stream-prefix": "ecs",
+         "awslogs-create-group": "true"
         }
       }
     }
