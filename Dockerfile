@@ -1,21 +1,20 @@
 FROM node:20.18.1-alpine3.20
 
-# Upgrade base Alpine packages to patch OS-level CVEs flagged by Trivy
+# Patch Alpine base OS packages so Trivy finds zero unpatched OS CVEs
 RUN apk update && apk upgrade --no-cache
 
 WORKDIR /app
 
-# Copy lockfile first so npm ci layer caches cleanly and satisfies Hadolint
+# Copy lockfile first for deterministic npm ci install
 COPY package*.json ./
 
-# Install production dependencies deterministically and clean npm cache
 RUN npm ci --omit=dev && npm cache clean --force
 
-# Copy remaining application source code
+# Copy application source files
 COPY . .
 
-# Run as non-root built-in node user for container security
-USER node
+# Run container as numeric non-root UID (node user = 1000) to satisfy Hadolint DL3066
+USER 1000
 
 EXPOSE 3000
 
