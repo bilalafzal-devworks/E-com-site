@@ -19,13 +19,12 @@ phases:
       # 3. Install Hadolint
       - wget -qO /usr/local/bin/hadolint https://github.com/hadolint/hadolint/releases/latest/download/hadolint-Linux-x86_64
       - chmod +x /usr/local/bin/hadolint
-      # 4. Install Trivy
-      - wget -qO trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.57.1/trivy_0.57.1_Linux-64bit.tar.gz
-      - tar -xzf trivy.tar.gz trivy && mv trivy /usr/local/bin/ && rm trivy.tar.gz
+      # 4. Install Trivy via official Aqua Security installer
+      - curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
 
   pre_build:
     commands:
-      # Terraform checks (run inside terraform/ folder if your .tf files are in a subfolder)
+      # Terraform format, init, validate, and Checkov scan (supports root or terraform/ folder)
       - |
         if ls *.tf 1> /dev/null 2>&1; then
           terraform fmt -check
@@ -38,7 +37,7 @@ phases:
           terraform -chdir=terraform validate
           checkov -d terraform --framework terraform
         fi
-      # Dockerfile lint scan
+      # Hadolint Dockerfile scan
       - hadolint Dockerfile
       # Node.js dependency & syntax checks
       - npm ci
@@ -52,7 +51,7 @@ phases:
   build:
     commands:
       - docker build -t $REG/$IMAGE_REPO_NAME:$TAG .
-      # Trivy container vulnerability scan (blocks push if CRITICAL/HIGH unfixed issues fail)
+      # Trivy image scan after docker build and before docker push
       - trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed $REG/$IMAGE_REPO_NAME:$TAG
 
   post_build:
