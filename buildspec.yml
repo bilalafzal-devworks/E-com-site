@@ -39,8 +39,9 @@ phases:
         fi
       # Hadolint Dockerfile scan
       - hadolint Dockerfile
-      # Node.js dependency & syntax checks
+      # Node.js dependency install, auto-patch, syntax check, and high-severity audit
       - npm ci
+      - npm audit fix || true
       - node --check server.js
       - npm audit --audit-level=high
       # ECR login
