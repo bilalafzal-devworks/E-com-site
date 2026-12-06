@@ -2,23 +2,64 @@ version: 0.2
 
 env:
   variables:
-    AWS_REGION: ap-southeast-2
-    ECR_REPO: ecom-app
+    AWS_DEFAULT_REGION: ap-southeast-2
+    AWS_ACCOUNT_ID: "148716255968"
+    IMAGE_REPO_NAME: ecom-app
 
 phases:
+  install:
+    runtime-versions:
+      nodejs: 20
+    commands:
+      # 1. Install Terraform
+      - wget -q https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_linux_amd64.zip
+      - unzip -q terraform_1.9.8_linux_amd64.zip && mv terraform /usr/local/bin/ && rm terraform_1.9.8_linux_amd64.zip
+      # 2. Install Checkov
+      - pip3 install -q checkov
+      # 3. Install Hadolint
+      - wget -qO /usr/local/bin/hadolint https://github.com/hadolint/hadolint/releases/latest/download/hadolint-Linux-x86_64
+      - chmod +x /usr/local/bin/hadolint
+      # 4. Install Trivy
+      - wget -qO trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.57.1/trivy_0.57.1_Linux-64bit.tar.gz
+      - tar -xzf trivy.tar.gz trivy && mv trivy /usr/local/bin/ && rm trivy.tar.gz
+
   pre_build:
     commands:
-      - ACC=$(aws sts get-caller-identity --query Account --output text)
-      - REG=$ACC.dkr.ecr.$AWS_REGION.amazonaws.com
-      - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $REG
-      - TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c1-7)
+      # Terraform checks (run inside terraform/ folder if your .tf files are in a subfolder)
+      - |
+        if ls *.tf 1> /dev/null 2>&1; then
+          terraform fmt -check
+          terraform init -backend=false
+          terraform validate
+          checkov -d . --framework terraform
+        elif [ -d "terraform" ]; then
+          terraform -chdir=terraform fmt -check
+          terraform -chdir=terraform init -backend=false
+          terraform -chdir=terraform validate
+          checkov -d terraform --framework terraform
+        fi
+      # Dockerfile lint scan
+      - hadolint Dockerfile
+      # Node.js dependency & syntax checks
+      - npm ci
+      - node --check server.js
+      - npm audit --audit-level=high
+      # ECR login
+      - REG=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
+      - TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c 1-7)
+      - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $REG
+
   build:
     commands:
-      - docker build -t $REG/$ECR_REPO:$TAG .
+      - docker build -t $REG/$IMAGE_REPO_NAME:$TAG .
+      # Trivy container vulnerability scan (blocks push if CRITICAL/HIGH unfixed issues fail)
+      - trivy image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed $REG/$IMAGE_REPO_NAME:$TAG
+
   post_build:
     commands:
-      - docker push $REG/$ECR_REPO:$TAG
-      - printf '{"ImageURI":"%s"}' $REG/$ECR_REPO:$TAG > imageDetail.json
+      - docker push $REG/$IMAGE_REPO_NAME:$TAG
+      - printf '{"ImageURI":"%s"}' "$REG/$IMAGE_REPO_NAME:$TAG" > imageDetail.json
+      - cat imageDetail.json
 
 artifacts:
   files:
